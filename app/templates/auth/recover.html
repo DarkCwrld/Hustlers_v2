@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Recuperar Conta — Hustlers{% endblock %}
+{% block content %}
+<div class="container py-4" style="max-width: 460px;">
+  <div class="card border shadow-sm rounded-4 p-4">
+    <h1 class="h5 fw-bold mb-3">Recuperar Palavra-passe</h1>
+    {% if preview_code %}
+      <div class="alert alert-info small">Código de pré-visualização: <strong class="font-mono-num">{{ preview_code }}</strong></div>
+    {% endif %}
+    {% if step == 'confirm' %}
+    <form method="post">
+      {{ conf_form.hidden_tag() }}
+      <input type="hidden" name="step" value="confirm">
+      <div class="mb-3">{{ conf_form.email.label(class="form-label small") }}{{ conf_form.email(class="form-control") }}</div>
+      <div class="mb-3">{{ conf_form.code.label(class="form-label small") }}{{ conf_form.code(class="form-control font-mono-num") }}</div>
+      <div class="mb-3">{{ conf_form.new_password.label(class="form-label small") }}{{ conf_form.new_password(class="form-control") }}</div>
+      {{ conf_form.submit(class="btn btn-hustlers w-100") }}
+    </form>
+    {% else %}
+    <form method="post">
+      {{ req_form.hidden_tag() }}
+      <input type="hidden" name="step" value="request">
+      <div class="mb-3">{{ req_form.email.label(class="form-label small") }}{{ req_form.email(class="form-control") }}</div>
+      {{ req_form.submit(class="btn btn-dark w-100") }}
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

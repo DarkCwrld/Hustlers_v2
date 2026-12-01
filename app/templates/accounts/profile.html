@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}A Minha Conta — Hustlers{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="bg-white border rounded-4 p-4 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+      <h1 class="h4 fw-bold mb-0">{{ current_user.full_name }}</h1>
+      <small class="text-muted">{{ current_user.email }} · {{ current_user.account_type }} · {{ current_user.location_municipality }}, {{ current_user.location_province }}</small>
+    </div>
+    <form method="post" action="{{ url_for('auth.logout') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-outline-secondary btn-sm">Terminar Sessão</button>
+    </form>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <form method="post" enctype="multipart/form-data" class="bg-white border rounded-4 p-4 mb-4">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="update_profile">
+        <h2 class="h6 fw-bold mb-3">Perfil e Privacidade</h2>
+        <div class="row g-3">
+          <div class="col-md-6"><label class="form-label small">Nome</label><input type="text" name="full_name" value="{{ current_user.full_name }}" required class="form-control"></div>
+          <div class="col-md-6"><label class="form-label small">Telefone</label><input type="tel" name="phone" value="{{ current_user.phone }}" required class="form-control font-mono-num"></div>
+          <div class="col-md-6">
+            <label class="form-label small">Província</label>
+            <select name="location_province" class="form-select">
+              {% for p in provinces %}<option value="{{ p }}" {{ 'selected' if current_user.location_province == p else '' }}>{{ p }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6"><label class="form-label small">Município</label><input type="text" name="location_municipality" value="{{ current_user.location_municipality }}" class="form-control"></div>
+          <div class="col-12">
+            <label class="form-label small">Partilha de Telefone</label>
+            <select name="show_phone_to" class="form-select">
+              <option value="requesters" {{ 'selected' if current_user.show_phone_to == 'requesters' else '' }}>Apenas com pedido ativo</option>
+              <option value="public" {{ 'selected' if current_user.show_phone_to == 'public' else '' }}>Público nos anúncios</option>
+              <option value="hidden" {{ 'selected' if current_user.show_phone_to == 'hidden' else '' }}>Sempre oculto</option>
+            </select>
+          </div>
+          <div class="col-12"><label class="form-label small">Foto de Perfil</label><input type="file" name="avatar" accept="image/jpeg,image/png,image/webp" class="form-control"></div>
+          <div class="col-12"><button class="btn btn-hustlers btn-sm">Guardar Alterações</button></div>
+        </div>
+      </form>
+    </div>
+
+    <div class="col-lg-5">
+      <form method="post" class="bg-white border rounded-4 p-4 mb-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="change_password">
+        <h2 class="h6 fw-bold mb-3">Alterar Palavra-passe</h2>
+        <input type="password" name="current_password" required class="form-control form-control-sm mb-2" placeholder="Atual">
+        <input type="password" name="new_password" required minlength="8" class="form-control form-control-sm mb-2" placeholder="Nova (mín. 8)">
+        <button class="btn btn-dark btn-sm w-100">Atualizar Palavra-passe</button>
+      </form>
+
+      <div class="bg-white border rounded-4 p-4 mb-3">
+        <h2 class="h6 fw-bold mb-2">Alertas de Preço ({{ alerts | length }})</h2>
+        {% for al in alerts %}
+          <div class="small py-2 border-bottom d-flex justify-content-between align-items-center gap-2">
+            <div>
+              <div class="fw-semibold">{{ cat_map.get(al.category_slug, 'Todas as categorias') }}</div>
+              <div class="text-muted font-mono-num" style="font-size: 0.78rem;">
+                {% if al.min_price_kz is not none or al.max_price_kz is not none %}
+                  {{ (al.min_price_kz or 0) | format_kz }} – {{ (al.max_price_kz | format_kz) if al.max_price_kz is not none else 'Sem limite' }}
+                {% else %}
+                  Qualquer preço
+                {% endif %}
+                {% if al.search_query %} · "{{ al.search_query }}"{% endif %}
+                {% if al.location_province != 'all' %} · {{ al.location_province }}{% endif %}
+              </div>
+            </div>
+            <div class="d-flex gap-1 shrink-0">
+              <form method="post" action="{{ url_for('accounts.toggle_alert', alert_id=al.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-sm {{ 'btn-outline-success' if al.is_active else 'btn-outline-secondary' }}">
+                  {{ 'Ativo' if al.is_active else 'Pausado' }}
+                </button>
+              </form>
+              <form method="post" action="{{ url_for('accounts.delete_alert', alert_id=al.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-sm btn-outline-danger">Remover</button>
+              </form>
+            </div>
+          </div>
+        {% else %}
+          <p class="small text-muted mb-0">Sem alertas subscritos. Use o botão "Receber alertas" no catálogo.</p>
+        {% endfor %}
+      </div>
+
+      <div class="bg-white border rounded-4 p-4 mb-3">
+        <h2 class="h6 fw-bold mb-2">Comerciantes Seguidos ({{ following | length }})</h2>
+        {% for f in following %}
+          <div class="small py-2 border-bottom d-flex justify-content-between align-items-center gap-2">
+            <div>
+              <div class="fw-semibold">{{ f.seller.full_name }}{% if f.seller.is_verified_seller %} ✓{% endif %}</div>
+              <div class="text-muted" style="font-size: 0.78rem;">{{ f.seller.location_municipality }}, {{ f.seller.location_province }}</div>
+            </div>
+            <form method="post" action="{{ url_for('accounts.toggle_follow', seller_id=f.seller_id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-sm btn-outline-secondary">Deixar de seguir</button>
+            </form>
+          </div>
+        {% else %}
+          <p class="small text-muted mb-0">Ainda não segue nenhum comerciante ou empresa.</p>
+        {% endfor %}
+      </div>
+
+      <div class="bg-white border rounded-4 p-4 mb-3">
+        <h2 class="h6 fw-bold mb-2">Favoritos ({{ favorites | length }})</h2>
+        {% for f in favorites %}
+          <div class="small py-1 border-bottom"><a href="{{ url_for('marketplace.detail', pub_id=f.publication.id) }}">{{ f.publication.title }}</a></div>
+        {% else %}
+          <p class="small text-muted mb-0">Sem favoritos.</p>
+        {% endfor %}
+      </div>
+
+      <form method="post" class="bg-white border rounded-4 p-4">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="deactivate">
+        <button class="btn btn-outline-danger btn-sm w-100" onclick="return confirm('Desativar conta?')">Desativar Conta</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

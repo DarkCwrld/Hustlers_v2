@@ -1,0 +1,256 @@
+{% extends "base.html" %}
+{% block title %}Administração — Hustlers{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h4 fw-bold mb-0">Painel Administrativo Hustlers</h1>
+    <div class="d-flex align-items-center gap-2">
+      {% if current_user.totp_enabled %}
+        <span class="badge bg-success">2FA Ativo</span>
+      {% else %}
+        <form method="post" action="{{ url_for('auth.setup_admin_2fa') }}" class="d-inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-outline-dark btn-sm">Gerar Chave 2FA</button>
+        </form>
+        {% if current_user.totp_secret %}
+        <form method="post" action="{{ url_for('auth.enable_admin_2fa') }}" class="d-inline d-flex gap-1">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="text" name="code" placeholder="Código 2FA" required maxlength="6" class="form-control form-control-sm font-mono-num" style="width:110px;">
+          <button class="btn btn-hustlers btn-sm">Ativar 2FA</button>
+        </form>
+        {% endif %}
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Metrics KPIs -->
+  <div class="row g-3 mb-4">
+    {% for label, val in [
+      ('Utilizadores', metrics.total_users),
+      ('Compradores', metrics.buyers),
+      ('Vendedores', metrics.sellers),
+      ('Verificações Pendentes', metrics.pending_verifications),
+      ('Publicações Ativas', metrics.active_publications),
+      ('Publicações Removidas', metrics.removed_publications),
+      ('Total Pedidos', metrics.total_requests),
+      ('Concluídas', metrics.completed_transactions),
+      ('Disputas', metrics.disputes),
+      ('Denúncias Utiliz.', metrics.reported_users),
+      ('Denúncias Publ.', metrics.reported_publications),
+      ('Denúncias Chat', metrics.reported_conversations)
+    ] %}
+    <div class="col-6 col-md-3 col-lg-2">
+      <div class="bg-white border rounded-3 p-3 h-100">
+        <div class="small text-muted">{{ label }}</div>
+        <div class="fs-4 fw-bold font-mono-num">{{ val }}</div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Category Analytics -->
+  <div class="bg-white border rounded-4 p-4 mb-4">
+    <h2 class="h6 fw-bold mb-3">Categorias Mais Populares</h2>
+    <div class="row g-2">
+      {% for cat_name, pub_count in category_stats %}
+      <div class="col-6 col-md-3 small">
+        <div class="border rounded-3 p-2 d-flex justify-content-between">
+          <span>{{ cat_name }}</span>
+          <strong class="font-mono-num">{{ pub_count }}</strong>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Seller Verifications -->
+  <div class="bg-white border rounded-4 p-4 mb-4">
+    <h2 class="h6 fw-bold mb-3">Verificações de Vendedores (Acesso Auditado ao BI)</h2>
+    {% for v in verifications %}
+    <div class="border-bottom py-2 d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+      <div>
+        <strong>{{ v.legal_name }}</strong> ({{ v.user.email }}) · NIF: {{ v.nif_masked }} · BI: {{ v.bi_masked }} · Estado: <strong>{{ v.status }}</strong>
+      </div>
+      <div class="d-flex flex-wrap gap-1">
+        <a target="_blank" href="{{ url_for('admin.view_kyc_document', verif_id=v.id, side='front') }}" class="btn btn-outline-dark btn-sm">Ver BI Frente</a>
+        <a target="_blank" href="{{ url_for('admin.view_kyc_document', verif_id=v.id, side='back') }}" class="btn btn-outline-dark btn-sm">Ver BI Verso</a>
+        <form method="post" action="{{ url_for('admin.decide_verification', verif_id=v.id) }}" class="d-inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="status" value="approved">
+          <button class="btn btn-hustlers btn-sm">Aprovar</button>
+        </form>
+        <form method="post" action="{{ url_for('admin.decide_verification', verif_id=v.id) }}" class="d-inline d-flex gap-1">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <select name="status" class="form-select form-select-sm" style="width:140px;">
+            <option value="rejected">Rejeitar</option>
+            <option value="requires_more_info">Pedir mais info</option>
+          </select>
+          <input type="text" name="reason" placeholder="Motivo" required minlength="5" class="form-control form-control-sm" style="width:140px;">
+          <button class="btn btn-outline-danger btn-sm">Aplicar</button>
+        </form>
+      </div>
+    </div>
+    {% else %}
+      <p class="small text-muted mb-0">Sem submissões de verificação.</p>
+    {% endfor %}
+  </div>
+
+  <!-- Users & Publications Moderation -->
+  <div class="row g-4 mb-4">
+    <div class="col-lg-6">
+      <div class="bg-white border rounded-4 p-4 h-100">
+        <h2 class="h6 fw-bold mb-3">Gestão de Utilizadores</h2>
+        {% for u in users %}
+        <div class="border-bottom py-2 small">
+          <div class="d-flex justify-content-between">
+            <strong>{{ u.full_name }} ({{ u.account_type }})</strong>
+            <span>{{ u.status }}</span>
+          </div>
+          <div class="text-muted">{{ u.email }} · {{ u.location_province }}</div>
+          <form method="post" action="{{ url_for('admin.moderate_user', user_id=u.id) }}" class="mt-1 d-flex flex-wrap gap-1">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <select name="action" class="form-select form-select-sm" style="width:125px;">
+              <option value="suspended">Suspender</option>
+              <option value="blocked">Bloquear</option>
+              <option value="deactivated">Desativar</option>
+              <option value="restore">Reativar</option>
+            </select>
+            <input type="text" name="reason" placeholder="Motivo obrigatório" required minlength="5" class="form-control form-control-sm" style="width:170px;">
+            <button class="btn btn-outline-dark btn-sm">Executar</button>
+          </form>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="bg-white border rounded-4 p-4 h-100">
+        <h2 class="h6 fw-bold mb-3">Moderação de Publicações</h2>
+        {% for p in publications %}
+        <div class="border-bottom py-2 small">
+          <div class="d-flex justify-content-between">
+            <strong>{{ p.title }}</strong>
+            <span>{{ p.status }}{% if p.is_featured %} · Destaque{% endif %}</span>
+          </div>
+          <div class="text-muted">{{ p.seller.full_name }} · <span class="font-mono-num">{{ p.price_kz | format_kz }}</span></div>
+          <form method="post" action="{{ url_for('admin.moderate_publication', pub_id=p.id) }}" class="mt-1 d-flex flex-wrap gap-1">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <select name="action" class="form-select form-select-sm" style="width:125px;">
+              <option value="feature">Destacar/Normal</option>
+              <option value="suspend">Sob moderação</option>
+              <option value="remove">Remover</option>
+              <option value="restore">Restaurar</option>
+            </select>
+            <input type="text" name="reason" placeholder="Motivo obrigatório" required minlength="5" class="form-control form-control-sm" style="width:170px;">
+            <button class="btn btn-outline-dark btn-sm">Aplicar</button>
+          </form>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Transactions/Disputes & Reviews Moderation -->
+  <div class="row g-4 mb-4">
+    <div class="col-lg-6">
+      <div class="bg-white border rounded-4 p-4 h-100">
+        <h2 class="h6 fw-bold mb-3">Transações e Disputas</h2>
+        {% for t in transactions %}
+        <div class="border-bottom py-2 small">
+          <div class="d-flex justify-content-between">
+            <strong>{{ t.public_id }} · {{ t.publication.title }}</strong>
+            <span>{{ t.status }}</span>
+          </div>
+          <div class="text-muted">Comprador: {{ t.buyer.full_name }} · Vendedor: {{ t.seller.full_name }} · <span class="font-mono-num">{{ t.agreed_price_kz | format_kz }}</span></div>
+          {% if t.dispute_reason %}<div class="text-danger">Disputa: {{ t.dispute_reason }}</div>{% endif %}
+          <form method="post" action="{{ url_for('admin.resolve_transaction', tx_id=t.id) }}" class="mt-1 d-flex flex-wrap gap-1">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <select name="status" class="form-select form-select-sm" style="width:125px;">
+              <option value="completed">Concluir</option>
+              <option value="cancelled">Cancelar</option>
+              <option value="suspended">Suspender</option>
+            </select>
+            <input type="text" name="reason" placeholder="Justificação" required minlength="5" class="form-control form-control-sm" style="width:165px;">
+            <button class="btn btn-outline-dark btn-sm">Resolver</button>
+          </form>
+        </div>
+        {% else %}
+          <p class="small text-muted mb-0">Sem transações registadas.</p>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="bg-white border rounded-4 p-4 h-100">
+        <h2 class="h6 fw-bold mb-3">Moderação de Avaliações e Auditoria de Chat</h2>
+        <form method="post" action="{{ url_for('admin.inspect_conversation', public_id='PLACEHOLDER') }}" onsubmit="this.action='/admin/conversas/' + encodeURIComponent(this.conv_id.value) + '/auditar';" class="bg-light border rounded-3 p-2 mb-3 small">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="fw-semibold mb-1">Inspeção Auditada de Conversa Denunciada</div>
+          <div class="d-flex flex-wrap gap-1">
+            <input type="text" name="conv_id" placeholder="ID público (conv_...)" required class="form-control form-control-sm" style="width:150px;">
+            <input type="text" name="reason" placeholder="Motivo detalhado (mín. 8 car.)" required minlength="8" class="form-control form-control-sm flex-grow-1">
+            <button class="btn btn-dark btn-sm">Auditar</button>
+          </div>
+        </form>
+        {% for rev in reviews %}
+        <div class="border-bottom py-2 small">
+          <div class="d-flex justify-content-between">
+            <strong>★ {{ rev.rating }}/5 · {{ rev.reviewer.full_name }} → {{ rev.reviewee.full_name }}</strong>
+            <span>{{ 'Ocultada' if rev.is_moderated else 'Visível' }}</span>
+          </div>
+          <div class="text-muted">{{ rev.comment }}</div>
+          <form method="post" action="{{ url_for('admin.moderate_review', review_id=rev.id) }}" class="mt-1 d-flex gap-1">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="text" name="reason" placeholder="Motivo" class="form-control form-control-sm" style="width:180px;">
+            <button class="btn btn-outline-secondary btn-sm">{{ 'Restaurar' if rev.is_moderated else 'Ocultar' }}</button>
+          </form>
+        </div>
+        {% else %}
+          <p class="small text-muted mb-0">Sem avaliações registadas.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Reports & Audit Logs -->
+  <div class="row g-4 mb-4">
+    <div class="col-lg-6">
+      <div class="bg-white border rounded-4 p-4 h-100">
+        <h2 class="h6 fw-bold mb-3">Denúncias</h2>
+        {% for r in reports %}
+        <div class="border-bottom py-2 small">
+          <div><strong>{{ r.reason_category }}</strong> · {{ r.target_type }} (<code>{{ r.target_id }}</code>) · Estado: {{ r.status }}</div>
+          <div class="text-muted">{{ r.details }}</div>
+          <form method="post" action="{{ url_for('admin.resolve_report', report_id=r.id) }}" class="mt-1 d-flex flex-wrap gap-1">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <select name="status" class="form-select form-select-sm" style="width:120px;">
+              <option value="reviewing">Em análise</option>
+              <option value="resolved">Resolvida</option>
+              <option value="dismissed">Arquivada</option>
+            </select>
+            <input type="text" name="notes" placeholder="Notas" class="form-control form-control-sm" style="width:160px;">
+            <button class="btn btn-hustlers btn-sm">Atualizar</button>
+          </form>
+        </div>
+        {% else %}
+          <p class="small text-muted mb-0">Sem denúncias.</p>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="bg-white border rounded-4 p-4 h-100">
+        <h2 class="h6 fw-bold mb-3">Registo de Auditoria</h2>
+        {% for log in audit_logs[:20] %}
+        <div class="border-bottom py-1 small">
+          <strong>{{ log.action_type }}</strong> · {{ log.target_type }} #{{ log.target_id }}
+          <div class="text-muted">{{ log.reason }}</div>
+        </div>
+        {% else %}
+          <p class="small text-muted mb-0">Sem ações registadas.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

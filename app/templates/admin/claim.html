@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Configurar Administrador — Hustlers{% endblock %}
+{% block content %}
+<div class="container py-4" style="max-width: 460px;">
+  <form method="post" class="card border shadow-sm rounded-4 p-4">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <h1 class="h5 fw-bold mb-2">Configurar Administrador Inicial</h1>
+    <p class="small text-muted">Este formulário único cria o primeiro administrador e bloqueia-se após a submissão.</p>
+    <input type="text" name="full_name" required class="form-control mb-2" placeholder="Nome completo">
+    <input type="email" name="email" required class="form-control mb-2" placeholder="E-mail de administrador">
+    <input type="password" name="password" required minlength="10" class="form-control mb-3" placeholder="Palavra-passe (mín. 10 caracteres)">
+    <button class="btn btn-dark w-100">Criar Administrador</button>
+  </form>
+</div>
+{% endblock %}

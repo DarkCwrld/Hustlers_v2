@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Notificações — Hustlers{% endblock %}
+{% block content %}
+<div class="container" style="max-width: 720px;">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h4 fw-bold mb-0">Notificações</h1>
+    <form method="post" action="{{ url_for('notifications.mark_all_read') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-outline-secondary btn-sm">Marcar todas como lidas</button>
+    </form>
+  </div>
+  <div class="list-group">
+    {% for n in items %}
+    <div class="list-group-item {{ 'bg-light fw-semibold' if not n.is_read else '' }}">
+      <div class="d-flex justify-content-between">
+        <span>{{ n.title }}</span>
+        <small class="text-muted">{{ n.created_at.strftime('%d/%m/%Y %H:%M') }}</small>
+      </div>
+      <p class="small text-muted mb-0">{{ n.body }}</p>
+    </div>
+    {% else %}
+    <div class="list-group-item text-muted small">Sem notificações.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

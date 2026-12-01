@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Auditoria de Conversa — Hustlers{% endblock %}
+{% block content %}
+<div class="container" style="max-width: 720px;">
+  <div class="bg-white border rounded-4 p-4">
+    <h1 class="h5 fw-bold mb-1">Auditoria de Conversa ({{ conv.public_id }})</h1>
+    <p class="small text-muted">Justificação registada: {{ reason }}</p>
+    <div class="border-top pt-3">
+      {% for m in conv.messages %}
+      <div class="p-2 mb-2 bg-light rounded small">
+        <strong>{{ m.sender.full_name }}</strong>: {{ m.body }}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

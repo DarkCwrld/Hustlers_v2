@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Registar — Hustlers{% endblock %}
+{% block content %}
+<div class="container py-4" style="max-width: 540px;">
+  <div class="card border shadow-sm rounded-4">
+    <div class="card-header bg-navy text-white py-3">
+      <h1 class="h5 mb-0 fw-bold">Criar Conta Hustlers Angola</h1>
+    </div>
+    <div class="card-body p-4">
+      <form method="post">
+        {{ form.hidden_tag() }}
+        <div class="mb-3">
+          {{ form.full_name.label(class="form-label small fw-semibold") }}
+          {{ form.full_name(class="form-control") }}
+        </div>
+        <div class="row g-3 mb-3">
+          <div class="col-md-6">
+            {{ form.email.label(class="form-label small fw-semibold") }}
+            {{ form.email(class="form-control") }}
+          </div>
+          <div class="col-md-6">
+            {{ form.phone.label(class="form-label small fw-semibold") }}
+            {{ form.phone(class="form-control font-mono-num", placeholder="+244923000000") }}
+          </div>
+        </div>
+        <div class="row g-3 mb-3">
+          <div class="col-md-6">
+            {{ form.location_province.label(class="form-label small fw-semibold") }}
+            {{ form.location_province(class="form-select") }}
+          </div>
+          <div class="col-md-6">
+            {{ form.location_municipality.label(class="form-label small fw-semibold") }}
+            {{ form.location_municipality(class="form-control", placeholder="Talatona") }}
+          </div>
+        </div>
+        <div class="mb-3">
+          {{ form.account_type.label(class="form-label small fw-semibold") }}
+          {{ form.account_type(class="form-select") }}
+        </div>
+        <div class="mb-3">
+          {{ form.password.label(class="form-label small fw-semibold") }}
+          {{ form.password(class="form-control") }}
+        </div>
+        {{ form.submit(class="btn btn-hustlers w-100 py-2") }}
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

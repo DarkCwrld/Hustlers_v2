@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Verificação de Vendedor — Hustlers{% endblock %}
+{% block content %}
+<div class="container" style="max-width: 760px;">
+  <div class="bg-white border rounded-4 p-4">
+    <h1 class="h4 fw-bold mb-1">Verificação de Identidade (Vendedor Tipo 2)</h1>
+    <p class="small text-muted">
+      Estado: <strong>{{ verif.status if verif else 'not_submitted' }}</strong>
+      {% if verif %} · NIF: {{ verif.nif_masked }} · BI: {{ verif.bi_masked }}{% endif %}
+    </p>
+    <div class="alert alert-secondary small">
+      Os documentos (frente e verso do BI) e o NIF são encriptados em repouso (AES-256-GCM) fora dos diretórios públicos e nunca aparecem no perfil público. A verificação não garante a honestidade do vendedor.
+    </div>
+    {% if verif and verif.decision_reason %}
+      <div class="alert alert-warning small">Nota administrativa: {{ verif.decision_reason }}</div>
+    {% endif %}
+
+    {% if not current_user.is_verified_seller %}
+    <form method="post" enctype="multipart/form-data" class="row g-3">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold">Nome legal completo (BI)</label>
+        <input type="text" name="legal_name" required minlength="5" class="form-control">
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold">Telefone (+244)</label>
+        <input type="tel" name="phone" value="{{ current_user.phone }}" required class="form-control font-mono-num">
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold">NIF</label>
+        <input type="text" name="nif" required class="form-control font-mono-num">
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold">Número do BI</label>
+        <input type="text" name="bi_number" required class="form-control font-mono-num">
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold">Frente do BI</label>
+        <input type="file" name="bi_front" required accept="image/jpeg,image/png,image/webp" class="form-control">
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold">Verso do BI</label>
+        <input type="file" name="bi_back" required accept="image/jpeg,image/png,image/webp" class="form-control">
+      </div>
+      <div class="col-12">
+        <button type="submit" class="btn btn-hustlers">Submeter Documentos Encriptados</button>
+      </div>
+    </form>
+    {% else %}
+      <a href="{{ url_for('marketplace.manage_publications') }}" class="btn btn-hustlers">Ir para Minhas Publicações</a>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

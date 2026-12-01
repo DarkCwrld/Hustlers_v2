@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}Gerir Publicações — Hustlers{% endblock %}
+{% block content %}
+<div class="container">
+  <h1 class="h4 fw-bold mb-3">Nova Publicação (Vendedor Verificado)</h1>
+  <form method="post" enctype="multipart/form-data" class="bg-white border rounded-4 p-4 mb-4">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="row g-3">
+      <div class="col-md-8">
+        <label class="form-label small fw-semibold">Título</label>
+        <input type="text" name="title" required minlength="4" class="form-control">
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold">Preço (Kz)</label>
+        <input type="number" name="price_kz" required min="0" class="form-control font-mono-num">
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold">Categoria</label>
+        <select name="category_id" class="form-select">
+          {% for cat in categories %}
+            <option value="{{ cat.id }}">{{ cat.name_pt }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold">Tipo</label>
+        <select name="listing_type" class="form-select">
+          <option value="product">Produto</option>
+          <option value="service">Serviço</option>
+        </select>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold">Condição</label>
+        <select name="condition" class="form-select">
+          <option value="used">Segunda mão</option>
+          <option value="new">Novo</option>
+        </select>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold">Província</label>
+        <select name="location_province" class="form-select">
+          {% for prov in provinces %}
+            <option value="{{ prov }}" {{ 'selected' if current_user.location_province == prov else '' }}>{{ prov }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold">Município</label>
+        <input type="text" name="location_municipality" value="{{ current_user.location_municipality }}" required class="form-control">
+      </div>
+      <div class="col-12">
+        <label class="form-label small fw-semibold">Descrição</label>
+        <textarea name="description" rows="3" required minlength="15" class="form-control"></textarea>
+      </div>
+      <div class="col-md-8">
+        <label class="form-label small fw-semibold">Imagens (JPEG/PNG/WebP, otimizadas automaticamente)</label>
+        <input type="file" name="images" multiple accept="image/jpeg,image/png,image/webp" class="form-control">
+      </div>
+      <div class="col-md-4 d-flex align-items-end justify-content-between">
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" name="is_negotiable" checked id="negCheck">
+          <label class="form-check-label small" for="negCheck">Negociável</label>
+        </div>
+        <button type="submit" class="btn btn-hustlers">Publicar</button>
+      </div>
+    </div>
+  </form>
+
+  <h2 class="h5 fw-bold mb-3">As Minhas Publicações</h2>
+  <div class="list-group">
+    {% for pub in my_pubs %}
+    <div class="list-group-item">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <div class="small text-muted">{{ pub.category.name_pt }} · Estado: <strong>{{ pub.status }}</strong></div>
+          <div class="fw-semibold">{{ pub.title }} — <span class="font-mono-num">{{ pub.price_kz | format_kz }}</span></div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          <button class="btn btn-outline-dark btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#editPub{{ pub.id }}">Editar</button>
+          <form method="post" action="{{ url_for('marketplace.edit_publication', pub_id=pub.id) }}" class="d-inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="status" value="{{ 'paused' if pub.status == 'active' else 'active' }}">
+            <button class="btn btn-outline-secondary btn-sm">{{ 'Pausar' if pub.status == 'active' else 'Ativar' }}</button>
+          </form>
+          <form method="post" action="{{ url_for('marketplace.edit_publication', pub_id=pub.id) }}" class="d-inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="status" value="sold">
+            <button class="btn btn-outline-success btn-sm">Marcar Vendido</button>
+          </form>
+          <form method="post" action="{{ url_for('marketplace.delete_publication', pub_id=pub.id) }}" class="d-inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-outline-danger btn-sm">Remover</button>
+          </form>
+        </div>
+      </div>
+      <form method="post" action="{{ url_for('marketplace.edit_publication', pub_id=pub.id) }}" id="editPub{{ pub.id }}" class="collapse mt-3 pt-3 border-top">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="row g-2">
+          <div class="col-md-5">
+            <input type="text" name="title" value="{{ pub.title }}" minlength="4" class="form-control form-control-sm">
+          </div>
+          <div class="col-md-3">
+            <input type="number" name="price_kz" value="{{ pub.price_kz }}" min="0" class="form-control form-control-sm font-mono-num">
+          </div>
+          <div class="col-md-4">
+            <input type="text" name="description" value="{{ pub.description }}" minlength="15" class="form-control form-control-sm">
+          </div>
+          <div class="col-12 text-end">
+            <button class="btn btn-hustlers btn-sm">Guardar Alterações</button>
+          </div>
+        </div>
+      </form>
+    </div>
+    {% else %}
+    <div class="list-group-item text-muted small">Ainda não criou nenhuma publicação.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

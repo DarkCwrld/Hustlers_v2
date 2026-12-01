@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{% block title %}{{ pub.title }} — Hustlers{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="mb-3 d-flex justify-content-between align-items-center">
+    <a href="{{ url_for('marketplace.home') }}" class="btn btn-outline-secondary btn-sm">← Voltar</a>
+    {% if current_user %}
+    <button class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#reportPubModal">Denunciar publicação</button>
+    {% endif %}
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <div class="bg-white border rounded-4 overflow-hidden mb-3">
+        {% if pub.images %}
+          <img src="{{ pub.images[0].image_url }}" alt="{{ pub.title }}" class="w-100" style="max-height: 440px; object-fit: cover;">
+        {% else %}
+          <div class="p-5 text-center text-muted">{{ pub.category.name_pt }}</div>
+        {% endif %}
+      </div>
+      {% if pub.images | length > 1 %}
+      <div class="d-flex gap-2 mb-3 overflow-auto">
+        {% for img in pub.images %}
+          <img src="{{ img.image_url }}" alt="{{ pub.title }}" class="rounded border" style="width: 84px; height: 64px; object-fit: cover;">
+        {% endfor %}
+      </div>
+      {% endif %}
+      <div class="bg-white border rounded-4 p-4">
+        <h2 class="h6 fw-bold">Descrição</h2>
+        <p class="small text-secondary mb-0" style="white-space: pre-line;">{{ pub.description }}</p>
+      </div>
+    </div>
+
+    <div class="col-lg-5">
+      <div class="bg-white border rounded-4 p-4 mb-3">
+        <div class="small text-muted mb-1">{{ pub.category.name_pt }} · {{ pub.condition }} · {{ pub.status }} · {{ pub.created_at.strftime('%d/%m/%Y') }}</div>
+        <h1 class="h4 fw-bold">{{ pub.title }}</h1>
+        <div class="fs-3 fw-bold font-mono-num text-dark my-2">{{ pub.price_kz | format_kz }}</div>
+        <div class="small text-muted mb-3">{{ pub.location_municipality }}, {{ pub.location_province }}</div>
+
+        <div class="d-grid gap-2">
+          {% if current_user and current_user.id != pub.seller_id and pub.status == 'active' %}
+            <button class="btn btn-hustlers py-2" data-bs-toggle="modal" data-bs-target="#safetyGateModal">
+              Solicitar {{ 'Serviço' if pub.listing_type == 'service' else 'Compra' }}
+            </button>
+          {% elif not current_user %}
+            <a href="{{ url_for('auth.login', next=request.path) }}" class="btn btn-hustlers py-2">Entrar para Solicitar</a>
+          {% endif %}
+
+          {% if can_see_phone %}
+            <a href="tel:{{ pub.seller.phone }}" class="btn btn-outline-dark btn-sm">Ligar: {{ pub.seller.phone }}</a>
+          {% else %}
+            <span class="small text-muted">Contacto telefónico protegido pelas definições de privacidade do vendedor.</span>
+          {% endif %}
+
+          {% if current_user %}
+          <form method="post" action="{{ url_for('accounts.toggle_favorite', pub_id=pub.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-outline-secondary btn-sm w-100">
+              {{ 'Remover dos Favoritos' if is_favorited else 'Guardar nos Favoritos' }}
+            </button>
+          </form>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="bg-white border rounded-4 p-4 mb-3">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <h3 class="h6 fw-bold mb-0">{{ pub.seller.full_name }}{% if pub.seller.is_verified_seller %} ✓{% endif %}</h3>
+            <small class="text-muted">{{ 'Vendedor verificado' if pub.seller.is_verified_seller else 'Não verificado' }} · {{ seller_followers_count }} seguidores</small>
+          </div>
+          <div class="text-end font-mono-num small">
+            <strong>★ {{ rating_avg if rating_avg > 0 else '—' }}</strong>
+            <div class="text-muted">{{ rating_count }} avaliações</div>
+          </div>
+        </div>
+        {% if current_user and current_user.id != pub.seller_id %}
+        <form method="post" action="{{ url_for('accounts.toggle_follow', seller_id=pub.seller_id) }}" class="mt-3">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-sm w-100 {{ 'btn-dark' if is_following_seller else 'btn-outline-dark' }}">
+            {{ 'A seguir este comerciante' if is_following_seller else 'Seguir comerciante para alertas' }}
+          </button>
+        </form>
+        {% elif not current_user %}
+        <div class="mt-3">
+          <a href="{{ url_for('auth.login', next=request.path) }}" class="btn btn-sm btn-outline-dark w-100">Seguir comerciante para alertas</a>
+        </div>
+        {% endif %}
+        {% if reviews %}
+        <div class="mt-3 pt-2 border-top">
+          <div class="small fw-semibold mb-2">Avaliações recentes</div>
+          {% for rev in reviews %}
+          <div class="small border-bottom pb-2 mb-2">
+            <div class="d-flex justify-content-between">
+              <strong>{{ rev.reviewer.full_name }}</strong>
+              <span class="font-mono-num">★ {{ rev.rating }}/5</span>
+            </div>
+            <div class="text-secondary">{{ rev.comment }}</div>
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  {% if similar %}
+  <div class="mt-4">
+    <h2 class="h5 fw-bold mb-3">Publicações Semelhantes</h2>
+    <div class="row g-3">
+      {% for item in similar %}
+      <div class="col-6 col-md-3">
+        <a href="{{ url_for('marketplace.detail', pub_id=item.id) }}" class="pub-card d-block p-3 text-decoration-none text-dark h-100">
+          <div class="fw-semibold text-truncate">{{ item.title }}</div>
+          <div class="font-mono-num fw-bold mt-1">{{ item.price_kz | format_kz }}</div>
+          <div class="small text-muted">{{ item.location_municipality }}, {{ item.location_province }}</div>
+        </a>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Fraud-Prevention Swipe-to-Confirm Modal -->
+<div class="modal fade" id="safetyGateModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content rounded-4 overflow-hidden">
+      <div class="modal-header bg-navy text-white">
+        <h5 class="modal-title h6 fw-bold">Confirmação de Segurança Antes do Pedido</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fechar"></button>
+      </div>
+      <div class="modal-body p-4">
+        <div class="alert alert-warning small">
+          <ul class="mb-0 ps-3">
+            <li>Inspecione o produto cuidadosamente antes de pagar.</li>
+            <li>Evite enviar dinheiro antecipadamente antes de verificar o produto e o vendedor.</li>
+            <li>Nunca partilhe palavras-passe, códigos de verificação ou dados confidenciais.</li>
+            <li>Verifique a identidade do vendedor e o estado real do artigo.</li>
+            <li>O Hustlers não garante que todos os vendedores sejam legítimos; este controlo é apenas uma confirmação de leitura.</li>
+          </ul>
+        </div>
+
+        <div id="swipeTrack" class="swipe-track mb-2 d-flex align-items-center justify-content-center px-5"
+             role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"
+             aria-label="Deslize para a direita para confirmar a leitura">
+          <div id="swipeFill" class="swipe-fill"></div>
+          <span id="swipeLabel" class="small fw-semibold position-relative" style="z-index:1;">Deslize para a direita para confirmar</span>
+          <div id="swipeHandle" class="swipe-handle">→</div>
+        </div>
+        <button type="button" id="a11yConfirmBtn" class="btn btn-link btn-sm p-0 text-secondary">
+          Alternativa acessível: confirmar leitura com um clique
+        </button>
+
+        <form method="post" action="{{ url_for('requests.create_request', pub_id=pub.id) }}" id="requestFormFields" class="d-none mt-3 pt-3 border-top">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="safety_confirmed" id="safetyConfirmedInput" value="false">
+          <div class="mb-2">
+            <label class="form-label small fw-semibold">Preço proposto (Kz)</label>
+            <input type="number" name="offered_price_kz" value="{{ pub.price_kz }}" min="0" class="form-control font-mono-num">
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Mensagem inicial</label>
+            <textarea name="note" rows="2" class="form-control" placeholder="Olá, ainda está disponível?"></textarea>
+          </div>
+          <button type="submit" class="btn btn-hustlers w-100">Enviar Pedido e Abrir Chat</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if current_user %}
+<div class="modal fade" id="reportPubModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <form method="post" action="{{ url_for('reports.submit_report') }}" class="modal-content">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="target_type" value="publication">
+      <input type="hidden" name="target_id" value="{{ pub.id }}">
+      <div class="modal-header"><h5 class="modal-title h6">Denunciar Publicação</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <select name="reason_category" class="form-select mb-2">
+          <option value="fraudulent_publication">Publicação fraudulenta</option>
+          <option value="fake_product">Produto falso</option>
+          <option value="misleading_price">Preço enganoso</option>
+          <option value="spam">Spam</option>
+        </select>
+        <textarea name="details" rows="3" required minlength="10" class="form-control" placeholder="Descreva o problema..."></textarea>
+      </div>
+      <div class="modal-footer"><button type="submit" class="btn btn-danger btn-sm">Submeter Denúncia</button></div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

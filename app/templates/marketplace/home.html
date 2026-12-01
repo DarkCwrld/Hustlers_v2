@@ -1,0 +1,281 @@
+{% extends "base.html" %}
+{% block title %}Hustlers — Marketplace de Angola{% endblock %}
+{% block content %}
+<section class="bg-navy text-white py-4 mb-4">
+  <div class="container">
+    <div class="row align-items-center g-4">
+      <div class="col-lg-8">
+        <p class="small text-success fw-semibold mb-1">Marketplace de Angola · Preços em Kwanza (Kz)</p>
+        <h1 class="h2 fw-bold mb-2">Compre, venda e contrate serviços em Angola.</h1>
+        <p class="text-light opacity-75 small mb-3">Produtos novos, segunda mão e serviços locais com verificação documental, negociação no Carrinho e confirmação bilateral.</p>
+        <form method="get" action="{{ url_for('marketplace.home') }}" class="row g-2">
+          <div class="col-sm-8">
+            <input type="search" name="q" value="{{ filters.q }}" class="form-control" placeholder="Pesquisar produtos ou serviços...">
+          </div>
+          <div class="col-sm-4 d-grid">
+            <button type="submit" class="btn btn-hustlers">Pesquisar</button>
+          </div>
+        </form>
+      </div>
+      <div class="col-lg-4 text-lg-end">
+        <a href="{{ url_for('marketplace.home', low_data='0' if low_bandwidth else '1') }}" class="btn btn-outline-light btn-sm">
+          Modo Poupança de Dados: {{ 'Ativo' if low_bandwidth else 'Desativado' }}
+        </a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="container">
+  <!-- Categories & Receive Alerts -->
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div class="d-flex gap-2 overflow-auto pb-1 flex-grow-1">
+      <a href="{{ url_for('marketplace.home') }}" class="btn btn-sm {{ 'btn-dark' if filters.category == 'all' else 'btn-outline-secondary' }} text-nowrap">Todas</a>
+      {% for cat in categories %}
+        <a href="{{ url_for('marketplace.home', category=cat.slug) }}" class="btn btn-sm {{ 'btn-dark' if filters.category == cat.slug else 'btn-outline-secondary' }} text-nowrap">{{ cat.name_pt }}</a>
+      {% endfor %}
+    </div>
+    {% if current_user %}
+      <button type="button" class="btn btn-hustlers btn-sm text-nowrap" data-bs-toggle="modal" data-bs-target="#alertSubscribeModal">
+        Receber alertas
+      </button>
+    {% else %}
+      <a href="{{ url_for('auth.login', next=request.full_path) }}" class="btn btn-hustlers btn-sm text-nowrap">
+        Receber alertas
+      </a>
+    {% endif %}
+  </div>
+
+  <!-- Filters -->
+  <form method="get" class="card border-0 shadow-sm p-3 mb-4">
+    <div class="row g-2 align-items-end">
+      <div class="col-6 col-md-2">
+        <label class="form-label small mb-1">Província</label>
+        <select name="province" class="form-select form-select-sm">
+          <option value="all">Todas</option>
+          {% for prov in provinces %}
+            <option value="{{ prov }}" {{ 'selected' if filters.province == prov else '' }}>{{ prov }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label small mb-1">Tipo</label>
+        <select name="listing_type" class="form-select form-select-sm">
+          <option value="all">Todos</option>
+          <option value="product" {{ 'selected' if filters.listing_type == 'product' else '' }}>Produtos</option>
+          <option value="service" {{ 'selected' if filters.listing_type == 'service' else '' }}>Serviços</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label small mb-1">Condição</label>
+        <select name="condition" class="form-select form-select-sm">
+          <option value="all">Todas</option>
+          <option value="new" {{ 'selected' if filters.condition == 'new' else '' }}>Novo</option>
+          <option value="used" {{ 'selected' if filters.condition == 'used' else '' }}>Segunda mão</option>
+          <option value="service" {{ 'selected' if filters.condition == 'service' else '' }}>Serviço</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label small mb-1">Ordenar</label>
+        <select name="sort" class="form-select form-select-sm">
+          <option value="recent" {{ 'selected' if filters.sort == 'recent' else '' }}>Mais recentes</option>
+          <option value="price_asc" {{ 'selected' if filters.sort == 'price_asc' else '' }}>Menor preço</option>
+          <option value="price_desc" {{ 'selected' if filters.sort == 'price_desc' else '' }}>Maior preço</option>
+          <option value="popular" {{ 'selected' if filters.sort == 'popular' else '' }}>Mais vistos</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label small mb-1">Preço mín. (Kz)</label>
+        <input type="number" name="min_price" value="{{ filters.min_price }}" min="0" class="form-control form-control-sm font-mono-num">
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label small mb-1">Preço máx. (Kz)</label>
+        <input type="number" name="max_price" value="{{ filters.max_price }}" min="0" class="form-control form-control-sm font-mono-num">
+      </div>
+      <div class="col-12 col-md-2 d-grid">
+        <button type="submit" class="btn btn-dark btn-sm">Aplicar Filtros</button>
+      </div>
+    </div>
+  </form>
+
+  {% if featured %}
+  <div class="mb-4">
+    <h2 class="h5 fw-bold mb-3">Publicações em Destaque</h2>
+    <div class="row g-3">
+      {% for pub in featured %}
+      <div class="col-12 col-sm-6 col-lg-3">
+        <div class="pub-card h-100 d-flex flex-column border-success">
+          <a href="{{ url_for('marketplace.detail', pub_id=pub.id) }}" class="pub-card-img-wrap d-block text-decoration-none">
+            {% if not low_bandwidth and pub.images %}
+              <img src="{{ pub.images[0].image_url }}" alt="{{ pub.title }}" loading="lazy">
+            {% else %}
+              <div class="w-100 h-100 d-flex align-items-center justify-content-center text-secondary small">{{ pub.category.name_pt }}</div>
+            {% endif %}
+          </a>
+          <div class="p-3 d-flex flex-column flex-grow-1 gap-1">
+            <div class="small text-success fw-semibold">Destaque · {{ pub.category.name_pt }}</div>
+            <a href="{{ url_for('marketplace.detail', pub_id=pub.id) }}" class="text-dark text-decoration-none fw-semibold">{{ pub.title }}</a>
+            <div class="fs-5 fw-bold font-mono-num text-dark">{{ pub.price_kz | format_kz }}</div>
+            <div class="text-muted small">{{ pub.location_municipality }}, {{ pub.location_province }}</div>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Catalog Grid -->
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="h5 fw-bold mb-0">Publicações Recentes</h2>
+    <span class="small text-muted">{{ pagination.total }} resultados</span>
+  </div>
+  {% if pagination.items %}
+  <div class="row g-3">
+    {% for pub in pagination.items %}
+    <div class="col-12 col-sm-6 col-lg-3">
+      <div class="pub-card h-100 d-flex flex-column">
+        <a href="{{ url_for('marketplace.detail', pub_id=pub.id) }}" class="pub-card-img-wrap d-block text-decoration-none">
+          {% if not low_bandwidth and pub.images %}
+            <img src="{{ pub.images[0].image_url }}" alt="{{ pub.title }}" loading="lazy">
+          {% else %}
+            <div class="w-100 h-100 d-flex align-items-center justify-content-center text-secondary small">{{ pub.category.name_pt }}</div>
+          {% endif %}
+        </a>
+        <div class="p-3 d-flex flex-column flex-grow-1 gap-1">
+          <div class="text-muted small" style="font-size: 0.75rem;">
+            {{ pub.category.name_pt }} · {{ 'Novo' if pub.condition == 'new' else ('Serviço' if pub.condition == 'service' else 'Segunda mão') }} · Disponível · {{ pub.created_at.strftime('%d/%m/%Y') }}
+          </div>
+          <a href="{{ url_for('marketplace.detail', pub_id=pub.id) }}" class="text-dark text-decoration-none fw-semibold">
+            {{ pub.title }}
+          </a>
+          <div class="fs-5 fw-bold font-mono-num text-dark">{{ pub.price_kz | format_kz }}</div>
+          <div class="text-muted small">{{ pub.location_municipality }}, {{ pub.location_province }}</div>
+          <div class="pt-2 mt-auto border-top d-flex justify-content-between align-items-center small">
+            <span>{{ pub.seller.full_name }}{% if pub.seller.is_verified_seller %} ✓{% endif %}</span>
+            {% set r_avg, r_cnt = ratings.get(pub.seller_id, (0, 0)) %}
+            <span class="font-mono-num">★ {{ r_avg if r_avg > 0 else 'Novo' }}</span>
+          </div>
+          <div class="d-flex gap-1 mt-2">
+            <a href="{{ url_for('marketplace.detail', pub_id=pub.id) }}" class="btn btn-hustlers btn-sm flex-grow-1">Solicitar</a>
+            {% if phone_visibility.get(pub.seller_id) %}
+              <a href="tel:{{ pub.seller.phone }}" class="btn btn-outline-secondary btn-sm">Ligar</a>
+            {% endif %}
+            {% if current_user %}
+              <form method="post" action="{{ url_for('accounts.toggle_favorite', pub_id=pub.id) }}" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-outline-secondary btn-sm" title="Favorito">
+                  {{ '♥' if pub.id in fav_ids else '♡' }}
+                </button>
+              </form>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Pagination -->
+  {% if pagination.pages > 1 %}
+  <nav class="mt-4 d-flex justify-content-center">
+    <ul class="pagination pagination-sm">
+      {% if pagination.has_prev %}
+        <li class="page-item"><a class="page-link" href="{{ url_for('marketplace.home', page=pagination.prev_num, q=filters.q, category=filters.category, province=filters.province, condition=filters.condition, listing_type=filters.listing_type, sort=filters.sort, min_price=filters.min_price, max_price=filters.max_price, low_data='1' if low_bandwidth else '0') }}">Anterior</a></li>
+      {% endif %}
+      <li class="page-item disabled"><span class="page-link">Página {{ pagination.page }} de {{ pagination.pages }}</span></li>
+      {% if pagination.has_next %}
+        <li class="page-item"><a class="page-link" href="{{ url_for('marketplace.home', page=pagination.next_num, q=filters.q, category=filters.category, province=filters.province, condition=filters.condition, listing_type=filters.listing_type, sort=filters.sort, min_price=filters.min_price, max_price=filters.max_price, low_data='1' if low_bandwidth else '0') }}">Seguinte</a></li>
+      {% endif %}
+    </ul>
+  </nav>
+  {% endif %}
+  {% else %}
+    <div class="bg-white border rounded-4 p-5 text-center text-muted">Nenhuma publicação ativa encontrada.</div>
+  {% endif %}
+
+  {% if popular_sellers %}
+  <div class="mt-5">
+    <h2 class="h5 fw-bold mb-3">Vendedores Verificados Populares</h2>
+    <div class="row g-3">
+      {% for seller in popular_sellers %}
+      {% set s_avg, s_cnt = ratings.get(seller.id, (0, 0)) %}
+      {% set f_cnt = follower_counts.get(seller.id, 0) %}
+      <div class="col-6 col-md-3">
+        <div class="bg-white border rounded-4 p-3 h-100 d-flex flex-column">
+          <div class="fw-bold small">{{ seller.full_name }} ✓</div>
+          <div class="text-muted small">{{ seller.location_municipality }}, {{ seller.location_province }}</div>
+          <div class="small font-mono-num mt-1 mb-2">★ {{ s_avg if s_avg > 0 else 'Novo' }} ({{ s_cnt }}) · {{ f_cnt }} seguidores</div>
+          <div class="mt-auto">
+            {% if current_user and current_user.id != seller.id %}
+              <form method="post" action="{{ url_for('accounts.toggle_follow', seller_id=seller.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm w-100 {{ 'btn-dark' if seller.id in following_ids else 'btn-outline-dark' }}">
+                  {{ 'A seguir' if seller.id in following_ids else 'Seguir comerciante' }}
+                </button>
+              </form>
+            {% elif not current_user %}
+              <a href="{{ url_for('auth.login', next=request.full_path) }}" class="btn btn-sm btn-outline-dark w-100">Seguir comerciante</a>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+{% if current_user %}
+<div class="modal fade" id="alertSubscribeModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form method="post" action="{{ url_for('accounts.create_alert') }}" class="modal-content rounded-4 overflow-hidden">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header bg-navy text-white">
+        <h5 class="modal-title h6 fw-bold">Receber Alertas de Novos Produtos</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fechar"></button>
+      </div>
+      <div class="modal-body p-4">
+        <p class="small text-muted">Subscreva notificações sempre que um produto ou serviço for publicado dentro da sua faixa de preço e categoria.</p>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Categoria</label>
+          <select name="category_slug" class="form-select form-select-sm">
+            <option value="all">Todas as categorias</option>
+            {% for cat in categories %}
+              <option value="{{ cat.slug }}" {{ 'selected' if filters.category == cat.slug else '' }}>{{ cat.name_pt }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Palavra-chave (opcional)</label>
+          <input type="text" name="search_query" value="{{ filters.q }}" maxlength="100" class="form-control form-control-sm" placeholder="Ex.: iPhone, gerador, Toyota...">
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Província</label>
+          <select name="location_province" class="form-select form-select-sm">
+            <option value="all">Todas as províncias</option>
+            {% for prov in provinces %}
+              <option value="{{ prov }}" {{ 'selected' if filters.province == prov else '' }}>{{ prov }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="row g-2">
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Preço mín. (Kz)</label>
+            <input type="number" name="min_price_kz" value="{{ filters.min_price }}" min="0" class="form-control form-control-sm font-mono-num" placeholder="0">
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Preço máx. (Kz)</label>
+            <input type="number" name="max_price_kz" value="{{ filters.max_price }}" min="0" class="form-control form-control-sm font-mono-num" placeholder="Sem limite">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-hustlers btn-sm">Ativar alerta</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

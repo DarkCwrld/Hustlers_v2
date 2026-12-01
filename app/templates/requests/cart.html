@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+{% block title %}Carrinho — Pedidos e Negociações{% endblock %}
+{% block content %}
+<div class="container">
+  <h1 class="h4 fw-bold mb-1">Carrinho — Pedidos e Negociações</h1>
+  <p class="small text-muted mb-4">Gira pedidos, converse diretamente e confirme transações por ambas as partes.</p>
+
+  {% if not items %}
+    <div class="bg-white border rounded-4 p-5 text-center text-muted">O seu Carrinho está vazio.</div>
+  {% else %}
+  <div class="row g-4">
+    <div class="col-lg-4">
+      <div class="list-group">
+        {% for item in items %}
+        <a href="{{ url_for('requests.cart', conv=item.conversation.public_id) }}"
+           class="list-group-item list-group-item-action {{ 'active bg-navy border-dark' if active_req and active_req.id == item.id else '' }}">
+          <div class="small fw-semibold">{{ 'Compra' if item.buyer_id == current_user.id else 'Venda' }} · {{ item.public_id }}</div>
+          <div class="fw-bold text-truncate">{{ item.publication.title }}</div>
+          <div class="d-flex justify-content-between small mt-1">
+            <span class="font-mono-num">{{ item.agreed_price_kz | format_kz }}</span>
+            <span>{{ item.status }}</span>
+          </div>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+
+    {% if active_req %}
+    {% set tx = active_req.transaction %}
+    {% set conv = active_req.conversation %}
+    {% set buyer_conf = tx.confirmations | selectattr('role', 'equalto', 'buyer') | first %}
+    {% set seller_conf = tx.confirmations | selectattr('role', 'equalto', 'seller') | first %}
+    <div class="col-lg-8">
+      <div class="bg-white border rounded-4 p-4 mb-3">
+        <div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
+          <div>
+            <h2 class="h5 fw-bold mb-0">{{ active_req.publication.title }}</h2>
+            <small class="text-muted">Estado: <strong>{{ active_req.status }}</strong> · Valor acordado: <strong class="font-mono-num">{{ active_req.agreed_price_kz | format_kz }}</strong></small>
+          </div>
+          {% if active_req.status not in ['completed', 'cancelled', 'rejected', 'disputed'] %}
+          <div class="d-flex flex-wrap gap-1">
+            {% if current_user.id == active_req.seller_id %}
+              <form method="post" action="{{ url_for('requests.update_status', req_id=active_req.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="status" value="accepted">
+                <button class="btn btn-hustlers btn-sm">Aceitar</button>
+              </form>
+              <form method="post" action="{{ url_for('requests.update_status', req_id=active_req.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="status" value="awaiting_delivery">
+                <button class="btn btn-outline-dark btn-sm">Para Entrega</button>
+              </form>
+              <form method="post" action="{{ url_for('requests.update_status', req_id=active_req.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="status" value="rejected">
+                <button class="btn btn-outline-danger btn-sm">Rejeitar</button>
+              </form>
+            {% else %}
+              <form method="post" action="{{ url_for('requests.update_status', req_id=active_req.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="status" value="cancelled">
+                <button class="btn btn-outline-danger btn-sm">Cancelar</button>
+              </form>
+            {% endif %}
+          </div>
+          {% endif %}
+        </div>
+
+        {% if active_req.status not in ['completed', 'cancelled', 'rejected', 'disputed'] %}
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <form method="post" action="{{ url_for('requests.update_status', req_id=active_req.id) }}" class="d-flex gap-2 align-items-center">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="status" value="negotiation">
+            <input type="number" name="agreed_price_kz" value="{{ active_req.agreed_price_kz }}" min="0" class="form-control form-control-sm font-mono-num" style="width: 150px;">
+            <button class="btn btn-outline-secondary btn-sm">Propor Preço</button>
+          </form>
+          {% if current_user.id == active_req.buyer_id and can_see_phone %}
+            <a href="tel:{{ active_req.seller.phone }}" class="btn btn-outline-dark btn-sm">Ligar ao Vendedor ({{ active_req.seller.phone }})</a>
+          {% endif %}
+        </div>
+        {% endif %}
+
+        <!-- Bilateral Confirmation -->
+        {% if active_req.status not in ['cancelled', 'rejected'] %}
+        <div class="bg-light border rounded-3 p-3 mb-3">
+          <h3 class="h6 fw-bold mb-1">Confirmação Bilateral ({{ tx.public_id }})</h3>
+          <p class="small text-muted mb-2">A transação só é concluída quando comprador e vendedor confirmam.</p>
+          <div class="row g-2 small mb-2">
+            <div class="col-6">Comprador: <strong>{{ 'Confirmado ✓' if buyer_conf and buyer_conf.confirmed else 'Pendente' }}</strong></div>
+            <div class="col-6">Vendedor: <strong>{{ 'Confirmado ✓' if seller_conf and seller_conf.confirmed else 'Pendente' }}</strong></div>
+          </div>
+          {% if tx.status == 'pending' %}
+            <form method="post" action="{{ url_for('requests.confirm_bilateral', req_id=active_req.id) }}" class="d-inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-hustlers btn-sm">Confirmar Conclusão da Minha Parte</button>
+            </form>
+            <button class="btn btn-outline-warning btn-sm" data-bs-toggle="collapse" data-bs-target="#disputeBox">Abrir Disputa</button>
+            <form method="post" action="{{ url_for('requests.open_dispute', req_id=active_req.id) }}" id="disputeBox" class="collapse mt-2">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <textarea name="reason" rows="2" required minlength="10" class="form-control form-control-sm mb-2" placeholder="Descreva o motivo da disputa..."></textarea>
+              <button class="btn btn-warning btn-sm">Enviar Disputa</button>
+            </form>
+          {% endif %}
+        </div>
+        {% endif %}
+
+        <!-- Review Form (strictly after bilateral completion) -->
+        {% if tx.status == 'completed' and tx.id not in reviewed_tx_ids %}
+        <form method="post" action="{{ url_for('reviews.create_review', tx_id=tx.id) }}" class="border rounded-3 p-3 bg-white mb-3">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <h3 class="h6 fw-bold">Avaliar Transação Concluída</h3>
+          <div class="row g-2">
+            <div class="col-sm-3">
+              <select name="rating" class="form-select form-select-sm">
+                <option value="5">5 Estrelas</option>
+                <option value="4">4 Estrelas</option>
+                <option value="3">3 Estrelas</option>
+                <option value="2">2 Estrelas</option>
+                <option value="1">1 Estrela</option>
+              </select>
+            </div>
+            <div class="col-sm-9">
+              <input type="text" name="comment" required minlength="5" class="form-control form-control-sm" placeholder="Comentário sobre a transação...">
+            </div>
+          </div>
+          <button class="btn btn-dark btn-sm mt-2">Publicar Avaliação</button>
+        </form>
+        {% endif %}
+      </div>
+
+      <!-- Chat -->
+      <div class="bg-white border rounded-4 overflow-hidden">
+        <div class="px-4 py-2 bg-light border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <strong class="small">Conversa ({{ conv.status }})</strong>
+          <div class="d-flex gap-1">
+            <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="collapse" data-bs-target="#reportConvBox">Denunciar</button>
+            <form method="post" action="{{ url_for('chat.toggle_block', public_id=conv.public_id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-outline-secondary btn-sm">{{ 'Desbloquear' if conv.status == 'blocked' else 'Bloquear' }}</button>
+            </form>
+          </div>
+        </div>
+        <form method="post" action="{{ url_for('reports.submit_report') }}" id="reportConvBox" class="collapse p-3 bg-light border-bottom">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="target_type" value="conversation">
+          <input type="hidden" name="target_id" value="{{ conv.public_id }}">
+          <div class="row g-2">
+            <div class="col-sm-4">
+              <select name="reason_category" class="form-select form-select-sm">
+                <option value="suspicious_conversation">Conversa suspeita</option>
+                <option value="harassment">Assédio</option>
+                <option value="spam">Spam</option>
+              </select>
+            </div>
+            <div class="col-sm-6">
+              <input type="text" name="details" required minlength="10" class="form-control form-control-sm" placeholder="Descreva o incidente...">
+            </div>
+            <div class="col-sm-2 d-grid">
+              <button class="btn btn-danger btn-sm">Enviar</button>
+            </div>
+          </div>
+        </form>
+        <div class="p-3" style="max-height: 300px; overflow-y: auto;">
+          {% for m in conv.messages %}
+          <div class="mb-2 {{ 'text-end' if m.sender_id == current_user.id else '' }}">
+            <div class="d-inline-block p-2 rounded-3 small {{ 'bg-navy text-white' if m.sender_id == current_user.id else 'bg-light border' }}">
+              <div class="opacity-75" style="font-size: 0.7rem;">{{ m.sender.full_name }}</div>
+              {{ m.body }}
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        <form method="post" action="{{ url_for('chat.send_message', public_id=conv.public_id) }}" class="p-3 border-top d-flex gap-2">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="text" name="body" required class="form-control form-control-sm" placeholder="Escreva uma mensagem..." {{ 'disabled' if conv.status == 'blocked' else '' }}>
+          <button class="btn btn-hustlers btn-sm" {{ 'disabled' if conv.status == 'blocked' else '' }}>Enviar</button>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
